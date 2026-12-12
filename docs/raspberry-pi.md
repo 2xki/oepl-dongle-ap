@@ -25,7 +25,7 @@ sudo apt-get install -y screen && screen -S build     # survives SSH disconnects
 sh scripts/setup-buster.sh
 ```
 
-Written for a Pi 3B+ running RetroPie (Buster, kernel 5.10.103). In step 2, create the venv
+Tested on a Pi 3B+ running RetroPie (Buster, kernel 5.10.103). In step 2, create the venv
 with `/opt/python3.11/bin/python3.11 -m venv .venv` instead of `python3 -m venv .venv`.
 
 ## 2. A user and the code

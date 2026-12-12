@@ -23,7 +23,8 @@ sudo apt-get install -y --no-install-recommends \
     libjpeg-dev libfreetype6-dev fonts-dejavu-core
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+# sudo: `make altinstall` leaves root-owned .pyc files in the build tree
+trap 'sudo rm -rf "$WORK"' EXIT
 cd "$WORK"
 
 if [ -x "$PREFIX/bin/python3.11" ]; then
