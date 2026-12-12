@@ -12,11 +12,13 @@ already be paired with that AP (it shows up in the AP's web interface).
 How a delivery is detected: the AP increments `updatecount` when the tag confirms a transfer.
 If the AP finds that the new picture is identical to what the tag already shows, it skips the
 update and `pending` never goes up. After `settle_s` without any pending update we treat the
-picture as delivered.
+picture as delivered. If the AP drops a pending update without the tag getting it (its
+pending data expired, it rebooted, or someone cleared it), the picture is uploaded again.
 
 Unlike the dongle AP, an upload can't be taken back: once a picture is with the AP it counts as
 "transferring" (Pending.t_start is set) until the tag has it.
 """
+import http.client
 import io
 import json
 import logging
@@ -125,8 +127,11 @@ class HttpAP:
             try:
                 self.step()
                 backoff = self.poll_s
-            except (urllib.error.URLError, OSError, HttpError, ValueError) as e:
+            except (urllib.error.URLError, OSError, http.client.HTTPException, HttpError, ValueError) as e:
                 log.warning("AP %s: %s", self.base_url, e)
+                backoff = min(backoff * 2, 60.0)
+            except Exception:
+                log.exception("AP %s: unexpected error", self.base_url)
                 backoff = min(backoff * 2, 60.0)
             self._stop.wait(backoff)
 
@@ -158,15 +163,24 @@ class HttpAP:
                 log.warning("%s is not known to the AP at %s: pair the tag with it first", key, self.base_url)
                 return
             baseline = int(tag.get("updatecount", 0) or 0)
+            # Count as transferring before the POST, so cancel() can't drop a picture that is
+            # about to reach the AP anyway.
+            with self._lock:
+                if self._uploads.get(key) is not up:
+                    return                        # cancelled or replaced meanwhile
+                p.t_start = time.monotonic()
             try:
                 self._upload(key, up["picture"])
-            except HttpError as e:
-                up["retry_at"] = now + (e.retry_after or 15)
+            except BaseException as e:
+                with self._lock:
+                    if self._uploads.get(key) is up:
+                        p.t_start = None
+                if isinstance(e, HttpError):
+                    up["retry_at"] = now + (e.retry_after or 15)
                 raise
             with self._lock:
                 if self._uploads.get(key) is up:
                     up["uploaded_at"], up["baseline"] = now, baseline
-                    p.t_start = time.monotonic()
             log.info("uploaded picture ver %016x for %s", p.ver, key)
             return
 
@@ -177,6 +191,14 @@ class HttpAP:
         if pending > 0:
             up["seen_pending"] = True
         delivered = int(tag.get("updatecount", 0) or 0) > up["baseline"]
+        if not delivered and up["seen_pending"] and pending == 0:
+            # The AP dropped the update before the tag got it: upload the picture again
+            log.warning("%s: the AP dropped picture ver %016x before the tag got it; uploading again", key, p.ver)
+            with self._lock:
+                if self._uploads.get(key) is up:
+                    up.update(uploaded_at=None, baseline=None, seen_pending=False, retry_at=now)
+                    p.t_start = None
+            return
         unchanged = not up["seen_pending"] and pending == 0 and now - up["uploaded_at"] >= self.settle_s
         if delivered or unchanged:
             with self._lock:
@@ -194,8 +216,11 @@ class HttpAP:
 
     def _read_tag(self, key: str) -> dict | None:
         raw = self._get(f"/get_db?mac={key}")
-        tags = json.loads(raw).get("tags") or []
-        tag = next((t for t in tags if str(t.get("mac", "")).upper() == key), None)
+        db = json.loads(raw)
+        tags = (db.get("tags") or []) if isinstance(db, dict) else None
+        if not isinstance(tags, list):
+            raise ValueError(f"unexpected /get_db response: {raw[:200]!r}")
+        tag = next((t for t in tags if isinstance(t, dict) and str(t.get("mac", "")).upper() == key), None)
         if tag is not None:
             self._note_checkin(key, tag)
         return tag

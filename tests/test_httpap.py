@@ -239,3 +239,69 @@ def test_station_display_through_http_ap(fake, tmp_path):
     assert shown["kind"] == "note" and shown["transfer_s"] == 40.0
     assert (tmp_path / "current.png").exists()
     assert display.status()["tag"]["battery_mv"] == 2900
+
+
+def test_dropped_update_is_uploaded_again(fake):
+    ap, ev = make_ap(fake)
+    ap.queue(MAC, b"raw", 0x21, 0x77, picture=picture())
+    ap.step(now=1000.0)
+    fake.tags[HEX]["pending"] = 1
+    ap.step(now=1010.0)
+    fake.tags[HEX]["pending"] = 0              # AP lost it (expired / rebooted); updatecount unchanged
+    ap.step(now=1020.0)
+    assert ev["complete"] == [] and ap.pending_for(MAC).t_start is None   # replaceable again
+    ap.step(now=1025.0)
+    assert len(fake.uploads) == 2 and ap.pending_for(MAC).t_start is not None
+    fake.tags[HEX].update(updatecount=8)
+    ap.step(now=1060.0)
+    assert ev["complete"] == [(MAC, 0x77, 35.0)]
+
+
+def test_cancel_during_upload_is_refused(fake):
+    ap, _ = make_ap(fake)
+    ap.queue(MAC, b"raw", 0x21, 0x55, picture=picture())
+    real_upload = ap._upload
+
+    def upload_while_cancelling(key, pic):
+        ap.cancel(MAC)                         # DisplayManager.tick racing the POST
+        real_upload(key, pic)
+
+    ap._upload = upload_while_cancelling
+    ap.step(now=1000.0)
+    assert len(fake.uploads) == 1
+    p = ap.pending_for(MAC)
+    assert p is not None and p.ver == 0x55 and p.t_start is not None
+
+
+def test_failed_upload_can_still_be_cancelled(fake):
+    fake.busy = 1
+    ap, _ = make_ap(fake)
+    ap.queue(MAC, b"raw", 0x21, 0x56, picture=picture())
+    with pytest.raises(Exception):
+        ap.step(now=1000.0)
+    assert ap.pending_for(MAC).t_start is None
+    ap.cancel(MAC)
+    assert ap.pending_for(MAC) is None
+
+
+@pytest.mark.parametrize("error", ["incomplete", "badjson"])
+def test_run_survives_bad_responses(error):
+    import http.client
+
+    ap = HttpAP("http://127.0.0.1:9", poll_s=0.01, watch=[MAC])
+    calls = []
+
+    def bad_get(path):
+        calls.append(path)
+        if error == "incomplete":
+            raise http.client.IncompleteRead(b"{")
+        return "[1, 2]"
+
+    ap._get = bad_get
+    t = threading.Thread(target=ap.run, daemon=True)
+    t.start()
+    t.join(0.3)
+    assert t.is_alive() and calls
+    ap.stop()
+    t.join(2)
+    assert not t.is_alive()
