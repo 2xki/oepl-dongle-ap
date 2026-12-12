@@ -244,6 +244,11 @@ def run(cfg: Config, demo: bool = False):
         ap = FakeAP(cfg.tag_mac, on_checkin=lambda ts: hooks["checkin"](ts),
                     on_complete=lambda *a: hooks["complete"](*a))
         radio = None
+    elif cfg.backend == "http":
+        from .httpap import HttpAP
+        ap = HttpAP(cfg.ap_url, watch=[cfg.tag_mac], on_checkin=lambda ts: hooks["checkin"](ts),
+                    on_complete=lambda *a: hooks["complete"](*a))
+        radio = None
     else:
         from .ap import AccessPoint
         from .radio_spinel import SpinelRadio

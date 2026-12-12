@@ -89,8 +89,10 @@ class AccessPoint:
     def mac(self) -> str:
         return P.mac_to_str(self.mac_air)
 
-    def queue(self, mac: str, data: bytes, data_type: int, ver: int, arg: int = 0):
-        """Offer `data` to tag `mac` at its next check-in. Replaces anything already pending for it."""
+    def queue(self, mac: str, data: bytes, data_type: int, ver: int, arg: int = 0, picture=None):
+        """Offer `data` to tag `mac` at its next check-in. Replaces anything already pending for it.
+
+        `picture` (the image itself) is only used by other backends such as httpap.HttpAP."""
         mac_air = P.mac_from_str(mac)
         with self._lock:
             self.pending[mac_air] = Pending(data, data_type, ver, arg)

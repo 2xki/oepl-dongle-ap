@@ -152,7 +152,7 @@ class DisplayManager:
                     return
             c.preview.save(self.data_dir / "pending.png")
             self._queued[c.ver] = c
-            self.ap.queue(mac, c.data, image.data_type(self.tt), c.ver)
+            self.ap.queue(mac, c.data, image.data_type(self.tt), c.ver, picture=c.preview)
             log.info("queued %s for the tag", c.key)
 
     def status(self) -> dict:

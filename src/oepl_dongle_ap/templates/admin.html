@@ -26,7 +26,7 @@
       <tr><th>Signal</th><td>{{ t.rssi or "-" }} dBm</td></tr>
       <tr><th>hwType / fw</th><td>{% if t.hw_type %}0x{{ "%02X" | format(t.hw_type) }} / 0x{{ "%04X" | format(t.fw_version or 0) }}{% else %}-{% endif %}</td></tr>
       <tr><th>Check-ins</th><td>{{ t.checkins or 0 }} since start</td></tr>
-      <tr><th>AP</th><td><code>{{ ap_mac }}</code>, channel {{ cfg.channel }}</td></tr>
+      <tr><th>AP</th><td>{% if cfg.backend == "http" %}OpenEPaperLink AP at <code>{{ ap_mac }}</code>{% else %}<code>{{ ap_mac }}</code>, channel {{ cfg.channel }}{% endif %}</td></tr>
     </table>
   </div>
 </section>

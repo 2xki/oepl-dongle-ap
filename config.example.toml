@@ -2,6 +2,12 @@
 # Copy to config.toml and edit. config.toml is git-ignored.
 
 [radio]
+# "dongle": a ZBDongle-E with OpenThread RCP firmware on USB (the default).
+# "http":   an existing OpenEPaperLink access point (ESP32) on your network; see docs/http-ap.md.
+backend = "dongle"
+# ap_url = "http://192.168.1.50"   # backend = "http" only: the AP's address
+
+# The rest of [radio] is for backend = "dongle".
 # Use the stable by-id path: ls /dev/serial/by-id/
 port = "/dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_XXXXXXXX-if00-port0"
 baud = 460800          # OpenThread RCP default

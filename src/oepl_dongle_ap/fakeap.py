@@ -22,7 +22,7 @@ class FakeAP:
         self._lock = threading.Lock()
         self._stop = threading.Event()
 
-    def queue(self, mac, data, data_type, ver, arg=0):
+    def queue(self, mac, data, data_type, ver, arg=0, picture=None):
         with self._lock:
             self.pending[P.mac_from_str(mac)] = Pending(data, data_type, ver, arg)
 

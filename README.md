@@ -57,6 +57,9 @@ or PR if you try another one.
    ```
    No hardware yet? `oepl-station run --demo` simulates a tag.
 
+**Already have an OpenEPaperLink access point (ESP32)?** The note board can use it instead of a
+dongle: set `backend = "http"` and `ap_url` in `[radio]`. See [docs/http-ap.md](docs/http-ap.md).
+
 To run it 24/7 on a Raspberry Pi and make it public, see [docs/raspberry-pi.md](docs/raspberry-pi.md)
 and [docs/exposing.md](docs/exposing.md).
 
@@ -71,6 +74,9 @@ protocol on top:
 - delivers images as 4 KB blocks in 99-byte parts, timed to the tag's receive windows
 
 A 16 KB image takes about 3 seconds. Details are in [docs/protocol.md](docs/protocol.md).
+
+With `backend = "http"`, `httpap.py` replaces both: pictures go to an OpenEPaperLink AP's web API,
+and the AP handles the radio.
 
 ## Development
 
