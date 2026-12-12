@@ -107,7 +107,7 @@ def create_app(cfg: Config, store: Store, display: DisplayManager, salt: bytes):
         return resp
 
     # ------------------------------------------------------------ public
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def index(request: Request, sent: int = 0, error: str = ""):
         return templates.TemplateResponse(request, "index.html", {
             "cfg": cfg, "status": display.status(), "sent": sent, "error": error[:200], "now": time.time(),
@@ -125,7 +125,7 @@ def create_app(cfg: Config, store: Store, display: DisplayManager, salt: bytes):
         return png_response(display.preview_note(text[:cfg.max_note_chars] or "Your note here",
                                                  name[:cfg.max_name_chars]))
 
-    @app.get("/api/status")
+    @app.api_route("/api/status", methods=["GET", "HEAD"])
     def api_status():
         return JSONResponse(display.status())
 

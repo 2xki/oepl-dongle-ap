@@ -120,3 +120,9 @@ def test_render_strips_emoji():
     assert render.clean_text("hi 🎉 there\n\tyou") == "hi there you"
     img = render.render_note("x" * 300, "n" * 50, None, tagtypes.get(0x2B))
     assert img.size == (384, 168)
+
+
+def test_head_requests(env):
+    *_, client = env
+    assert client.head("/").status_code == 200
+    assert client.head("/api/status").status_code == 200
