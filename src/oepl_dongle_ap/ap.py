@@ -4,7 +4,7 @@ Answers tag PINGs and check-ins, and delivers queued images with the OEPL block 
 
 CLI:
   oepl-ap listen [--channel 25]                         # keep tags connected, log check-ins
-  oepl-ap send D4:FE:28:FF:FE:01:03:8F picture.png      # deliver one image, exit when confirmed
+  oepl-ap send 00:00:00:00:00:00:00:00 picture.png      # deliver one image, exit when confirmed
 """
 import argparse
 import logging
@@ -274,7 +274,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("listen", help="answer tags, log check-ins")
     s = sub.add_parser("send", help="send an image to a tag, exit when the tag confirms")
-    s.add_argument("mac", help="tag MAC, e.g. D4:FE:28:FF:FE:01:03:8F")
+    s.add_argument("mac", help="tag MAC, e.g. 00:00:00:00:00:00:00:00")
     s.add_argument("image", help="PNG/JPG to send, or a pre-encoded .bin")
     s.add_argument("--hw", type=lambda v: int(v, 0), default=0x2B, help="tag hwType (default 0x2B)")
     s.add_argument("--no-dither", action="store_true")

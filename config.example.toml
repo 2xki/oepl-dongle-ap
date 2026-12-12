@@ -1,0 +1,39 @@
+# oepl-dongle-ap station configuration.
+# Copy to config.toml and edit. config.toml is git-ignored.
+
+[radio]
+# Use the stable by-id path: ls /dev/serial/by-id/
+port = "/dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_XXXXXXXX-if00-port0"
+baud = 460800          # OpenThread RCP default
+channel = 25           # one of 11, 15, 20, 25, 26
+# tx_power_dbm = 10    # leave unset for the firmware default
+
+[tag]
+# The tag that shows the notes. `oepl-ap listen` prints the MAC of every tag that checks in.
+mac = "00:00:00:00:00:00:00:00"
+hw_type = 0x2B         # Solum M3 2.9" BWRY; see src/oepl_dongle_ap/tagtypes.py
+
+[web]
+host = "127.0.0.1"     # keep it on localhost and put a reverse proxy / tunnel in front
+port = 8080
+title = "Leave a note"
+public_url = "notes.example.com"   # shown on the idle screen of the display
+idle_title = "Leave me a note!"
+# Requests from these addresses may set X-Forwarded-For (the end of your tunnel)
+trusted_proxies = ["127.0.0.1", "::1"]
+
+[limits]
+max_note_chars = 140
+max_name_chars = 20
+per_ip_cooldown_s = 120      # one note per visitor every 2 min
+per_ip_per_day = 20
+min_update_interval_s = 180  # refresh the display at most every 3 min (battery + panel life)
+
+[admin]
+username = "admin"
+# Generate with: oepl-station hash-password
+# Without a hash the /admin page is disabled.
+password_hash = ""
+
+[storage]
+data_dir = "data"      # relative to this file; holds the database and images

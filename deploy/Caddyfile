@@ -1,0 +1,12 @@
+# Caddy site for the note board (gets HTTPS certificates automatically).
+# The Pi's web app arrives at 127.0.0.1:8080 through the reverse tunnel.
+
+notes.example.com {
+	request_body {
+		max_size 10MB
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		# replace, don't append: the app trusts the last X-Forwarded-For entry
+		header_up X-Forwarded-For {remote_host}
+	}
+}

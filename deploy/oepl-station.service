@@ -1,0 +1,34 @@
+# systemd unit for the note board station.
+# Install: sudo cp deploy/oepl-station.service /etc/systemd/system/ && sudo systemctl enable --now oepl-station
+# Adjust User and the /opt/oepl-dongle-ap paths to your setup.
+
+[Unit]
+Description=OEPL note board (access point + web app)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=oepl
+Group=oepl
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/oepl-dongle-ap
+ExecStart=/opt/oepl-dongle-ap/.venv/bin/oepl-station run -c /opt/oepl-dongle-ap/config.toml
+Restart=always
+RestartSec=5
+# The station exits if the dongle is unplugged; systemd brings it back when it returns.
+StartLimitIntervalSec=0
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/oepl-dongle-ap/data
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

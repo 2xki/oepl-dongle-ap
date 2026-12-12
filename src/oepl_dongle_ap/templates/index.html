@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ cfg.title }}</h1>
+<p class="lead">Whatever you write here appears on a little e-paper display.</p>
+
+<section class="card">
+  <h2>On the display now</h2>
+  <img class="tag" src="/current.png?t={{ status.displayed.at or 0 }}" width="384" height="168"
+       alt="What the e-paper display currently shows">
+  <p class="meta">
+    {% if status.displayed.at %}Updated {{ status.displayed.at | ago }}.{% else %}Not updated yet.{% endif %}
+    {% if status.pending and status.pending.transferring %}
+      <strong>Sending a new note to the display right now…</strong>
+    {% elif status.pending %}
+      <strong>A new note is on its way</strong> (the display checks in about every 40 s, then takes ~30 s to redraw).
+    {% elif status.next_update_at %}
+      <strong>A new note is waiting:</strong> the display updates at most every
+      {{ (cfg.min_update_interval_s / 60) | round | int }} min, next update {{ status.next_update_at | ago }}.
+    {% endif %}
+  </p>
+</section>
+
+<section class="card">
+  <h2>Leave a note</h2>
+  {% if sent %}<p class="ok">Thanks! Your note will show up on the display soon.</p>{% endif %}
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post" action="/note" id="noteform">
+    <label for="text">Your note</label>
+    <textarea id="text" name="text" maxlength="{{ cfg.max_note_chars }}" rows="3" required
+              placeholder="Say hi…"></textarea>
+    <div class="row">
+      <span class="counter"><span id="count">0</span>/{{ cfg.max_note_chars }}</span>
+    </div>
+    <label for="name">Your name <span class="hint">(optional)</span></label>
+    <input id="name" name="name" maxlength="{{ cfg.max_name_chars }}" autocomplete="nickname">
+    <div class="hp" aria-hidden="true">
+      <label for="website">Leave this empty</label>
+      <input id="website" name="website" tabindex="-1" autocomplete="off">
+    </div>
+    <p class="preview-label">Preview</p>
+    <img class="tag" id="preview" src="/preview.png" width="384" height="168" alt="Preview of your note">
+    <button type="submit">Send to the display</button>
+    <p class="hint">Be nice: notes are visible to everyone who walks by. Emoji can't be shown.</p>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ cfg.title }}{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+
+<section class="card grid">
+  <div>
+    <h2>Display</h2>
+    <img class="tag" src="/current.png?t={{ status.displayed.at or 0 }}" width="384" height="168" alt="current">
+    <p class="meta">
+      Showing <code>{{ status.displayed.key or "-" }}</code>, updated {{ status.displayed.at | ago }}
+      {% if status.displayed.transfer_s %}({{ "%.1f" | format(status.displayed.transfer_s) }} s transfer){% endif %}.<br>
+      {% if status.pending %}Queued {{ status.pending.queued_at | ago }}{% if status.pending.transferring %}, transferring now{% endif %}.<br>{% endif %}
+      {% if status.next_update_at %}Throttled: next update {{ status.next_update_at | ago }}.<br>{% endif %}
+      {% if override %}Override active: <strong>{{ override.kind }}</strong> (until the next note).{% endif %}
+    </p>
+  </div>
+  <div>
+    <h2>Tag</h2>
+    {% set t = status.tag %}
+    <table class="kv">
+      <tr><th>MAC</th><td><code>{{ cfg.tag_mac }}</code></td></tr>
+      <tr><th>Last check-in</th><td>{{ t.last_seen | ago }}</td></tr>
+      <tr><th>Battery</th><td>{{ t.battery_mv or "-" }} mV</td></tr>
+      <tr><th>Temperature</th><td>{{ t.temperature if t.temperature is not none else "-" }} °C</td></tr>
+      <tr><th>Signal</th><td>{{ t.rssi or "-" }} dBm</td></tr>
+      <tr><th>hwType / fw</th><td>{% if t.hw_type %}0x{{ "%02X" | format(t.hw_type) }} / 0x{{ "%04X" | format(t.fw_version or 0) }}{% else %}-{% endif %}</td></tr>
+      <tr><th>Check-ins</th><td>{{ t.checkins or 0 }} since start</td></tr>
+      <tr><th>AP</th><td><code>{{ ap_mac }}</code>, channel {{ cfg.channel }}</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Actions</h2>
+  <div class="actions">
+    <form method="post" action="/admin/now"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Update now (skip throttle)</button></form>
+    <form method="post" action="/admin/idle"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Show idle screen</button></form>
+    {% if override %}
+    <form method="post" action="/admin/resume"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Back to latest note</button></form>
+    {% endif %}
+  </div>
+  <form method="post" action="/admin/image" enctype="multipart/form-data" class="upload">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Show an image (fitted to the panel and dithered, stays until the next note):
+      <input type="file" name="file" accept="image/*" required></label>
+    <button>Upload</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Notes</h2>
+  <table class="notes">
+    <thead><tr><th>#</th><th>When</th><th>Name</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+    {% for n in notes %}
+      <tr class="{{ 'deleted' if n.deleted }}">
+        <td>{{ n.id }}</td>
+        <td title="{{ n.created_at | clock }}">{{ n.created_at | ago }}{% if n.shown_at %} ✓{% endif %}</td>
+        <td>{{ n.name or "-" }}</td>
+        <td>{{ n.text }}</td>
+        <td>{% if not n.deleted %}
+          <form method="post" action="/admin/delete/{{ n.id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="danger">Delete</button></form>
+        {% else %}deleted{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No notes yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">✓ = was shown on the display. Deleting the note on the display brings back the previous one.</p>
+</section>
+{% endblock %}
