@@ -1,11 +1,15 @@
 # Caddy site for the note board (gets HTTPS certificates automatically).
-# The Pi's web app arrives at 127.0.0.1:8080 through the reverse tunnel.
+# Add this block to your Caddyfile, then: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+#
+# Upstream address:
+#   WireGuard (docs/exposing.md option A): the Pi's WireGuard address, e.g. 10.8.0.20:8080
+#   reverse SSH tunnel (option B):         127.0.0.1:8080
 
 notes.example.com {
 	request_body {
 		max_size 10MB
 	}
-	reverse_proxy 127.0.0.1:8080 {
+	reverse_proxy 10.8.0.20:8080 {
 		# replace, don't append: the app trusts the last X-Forwarded-For entry
 		header_up X-Forwarded-For {remote_host}
 	}

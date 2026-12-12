@@ -59,7 +59,7 @@ sudo systemctl enable --now oepl-station
 journalctl -u oepl-station -f
 ```
 
-The station only listens on `127.0.0.1:8080`. From your PC you can reach it with an SSH tunnel:
+The station listens on `127.0.0.1:8080` by default (or on its WireGuard address, see [exposing.md](exposing.md)). From your PC you can reach it with an SSH tunnel:
 `ssh -L 8080:127.0.0.1:8080 pi@raspberrypi.local`, then open http://127.0.0.1:8080.
 
 To make it public, see [exposing.md](exposing.md).

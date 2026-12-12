@@ -7,7 +7,7 @@ On top of it sits a small **note board**: a web page where visitors leave short 
 appear on an e-paper price tag. It runs nicely on a Raspberry Pi.
 
 ```
- phone / browser ──https──► your server ──tunnel──► Raspberry Pi ──USB──► ZBDongle-E ~~802.15.4~~► e-paper tag
+ phone / browser ──https──► your server ──WireGuard/SSH──► Raspberry Pi ──USB──► ZBDongle-E ~~802.15.4~~► e-paper tag
                                                      oepl-station            (OpenThread RCP)          (OEPL firmware)
 ```
 

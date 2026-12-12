@@ -14,12 +14,15 @@ mac = "00:00:00:00:00:00:00:00"
 hw_type = 0x2B         # Solum M3 2.9" BWRY; see src/oepl_dongle_ap/tagtypes.py
 
 [web]
-host = "127.0.0.1"     # keep it on localhost and put a reverse proxy / tunnel in front
+# 127.0.0.1 behind an SSH tunnel, or the Pi's WireGuard address (e.g. "10.8.0.20") when the
+# proxy reaches it over WireGuard. Never 0.0.0.0. See docs/exposing.md.
+host = "127.0.0.1"
 port = 8080
 title = "Leave a note"
 public_url = "notes.example.com"   # shown on the idle screen of the display
 idle_title = "Leave me a note!"
-# Requests from these addresses may set X-Forwarded-For (the end of your tunnel)
+# Requests from these addresses may set X-Forwarded-For: where your proxy connects from
+# (127.0.0.1 for an SSH tunnel, the server's WireGuard address, e.g. "10.8.0.1", for WireGuard)
 trusted_proxies = ["127.0.0.1", "::1"]
 
 [limits]

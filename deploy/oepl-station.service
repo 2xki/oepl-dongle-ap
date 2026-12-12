@@ -6,6 +6,9 @@
 Description=OEPL note board (access point + web app)
 After=network-online.target
 Wants=network-online.target
+# If [web] host is a WireGuard address (docs/exposing.md option A), start after the tunnel:
+#After=wg-quick@wg0.service
+#Wants=wg-quick@wg0.service
 
 [Service]
 Type=simple
