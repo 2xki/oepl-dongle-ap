@@ -1,0 +1,26 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Local configuration and state (contains passwords / personal data)
+config.toml
+data/
+*.db
+
+# Firmware and dumps: download with scripts/fetch_firmware.sh, never commit
+firmware/
+*.gbl
+*.s37
+*.bin
+userdata*.bin
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
