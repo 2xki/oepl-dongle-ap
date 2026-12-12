@@ -13,6 +13,21 @@ sudo apt install -y python3-venv python3-dev fonts-dejavu-core git
 Pillow comes as a prebuilt wheel on current Pi OS. If pip starts compiling it, install
 `libjpeg-dev zlib1g-dev libfreetype6-dev` first. (numpy is not needed.)
 
+### Older Raspberry Pi OS 10 (Buster), e.g. an existing RetroPie
+
+Buster has Python 3.7 and no WireGuard tools. Reflashing is simplest, but if the Pi already does
+other things, [`scripts/setup-buster.sh`](../scripts/setup-buster.sh) works around both without
+upgrading the OS. It builds Python 3.11 into `/opt/python3.11` and builds `wireguard-tools`
+(the 5.10 Raspberry Pi kernel already has the WireGuard module). It takes ~40 min on a Pi 3B+:
+
+```sh
+sudo apt-get install -y screen && screen -S build     # survives SSH disconnects
+sh scripts/setup-buster.sh
+```
+
+Written for a Pi 3B+ running RetroPie (Buster, kernel 5.10.103). In step 2, create the venv
+with `/opt/python3.11/bin/python3.11 -m venv .venv` instead of `python3 -m venv .venv`.
+
 ## 2. A user and the code
 
 ```sh
