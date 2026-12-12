@@ -10,9 +10,8 @@ sudo apt update
 sudo apt install -y python3-venv python3-dev fonts-dejavu-core git
 ```
 
-Pillow and numpy come as prebuilt wheels on Pi OS. If pip starts compiling them, install
-`libjpeg-dev zlib1g-dev libopenblas-dev`, or use the distro packages `python3-pil python3-numpy`
-with `--system-site-packages`.
+Pillow comes as a prebuilt wheel on current Pi OS. If pip starts compiling it, install
+`libjpeg-dev zlib1g-dev libfreetype6-dev` first. (numpy is not needed.)
 
 ## 2. A user and the code
 

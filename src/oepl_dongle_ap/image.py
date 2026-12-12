@@ -7,17 +7,25 @@ Format (from OpenEPaperLink ESP32_AP-Flasher/src/makeimage.cpp and include/color
     whole bytes.
   - Raw data = plane0 (+ plane1 for 2 bpp). No header.
 
+Only Pillow is needed (no numpy), so it installs easily on small boards. Palette indices are
+handled as mode "L" images whose pixel values are the indices.
+
 CLI:
   oepl-image in.png out.bin [--hw 0x2B] [--preview preview.png] [--no-dither]
 """
 import argparse
 import hashlib
 
-import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 from . import protocol, tagtypes
 from .tagtypes import TagType
+
+T = Image.Transpose
+_PLANE_LUTS = (
+    [255 if v in (1, 3) else 0 for v in range(256)],  # plane 0: black or yellow
+    [255 if v in (2, 3) else 0 for v in range(256)],  # plane 1: red or yellow
+)
 
 
 def _palette_image(palette) -> Image.Image:
@@ -27,10 +35,10 @@ def _palette_image(palette) -> Image.Image:
     return pal
 
 
-def to_indices(img: Image.Image, tt: TagType, dither: bool = True) -> np.ndarray:
+def to_indices(img: Image.Image, tt: TagType, dither: bool = True) -> Image.Image:
     """Fit an image to the panel (letterboxed on white) and map it to palette indices.
 
-    Returns an array of shape (height, width) with values 0..len(palette)-1.
+    Returns a mode "L" image of the panel size whose pixel values are palette indices.
     """
     img = ImageOps.exif_transpose(img).convert("RGB")
     if img.size != (tt.width, tt.height):
@@ -38,7 +46,7 @@ def to_indices(img: Image.Image, tt: TagType, dither: bool = True) -> np.ndarray
     palette = tt.palette if tt.bpp == 2 else tt.palette[:2]
     q = img.quantize(palette=_palette_image(palette),
                      dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
-    return np.asarray(q, dtype=np.uint8)
+    return Image.frombytes("L", q.size, q.tobytes())  # reinterpret palette indices as values
 
 
 def _effective_rotation(rotatebuffer: int) -> int:
@@ -48,52 +56,52 @@ def _effective_rotation(rotatebuffer: int) -> int:
     return rotatebuffer % 4
 
 
-def _to_buffer(idx: np.ndarray, rotatebuffer: int) -> np.ndarray:
+def _to_buffer(idx: Image.Image, rotatebuffer: int) -> Image.Image:
+    """Rotate into buffer orientation, matching colorquant.h quantizeImage()."""
     r = _effective_rotation(rotatebuffer)
     if r == 0:
         return idx
-    if r == 1:
-        return idx[::-1, :].T      # B[y, x] = S[bufw-1-x, y]
-    if r == 2:
-        return idx[::-1, ::-1]     # B[y, x] = S[bufh-1-y, bufw-1-x]
-    return idx[:, ::-1].T          # B[y, x] = S[x, bufh-1-y]
+    if r == 1:   # B(x, y) = S(y, bufw-1-x)
+        return idx.transpose(T.TRANSPOSE).transpose(T.FLIP_LEFT_RIGHT)
+    if r == 2:   # B(x, y) = S(bufw-1-x, bufh-1-y)
+        return idx.transpose(T.ROTATE_180)
+    return idx.transpose(T.TRANSPOSE).transpose(T.FLIP_TOP_BOTTOM)  # B(x, y) = S(bufh-1-y, x)
 
 
-def _from_buffer(buf: np.ndarray, rotatebuffer: int) -> np.ndarray:
+def _from_buffer(buf: Image.Image, rotatebuffer: int) -> Image.Image:
     r = _effective_rotation(rotatebuffer)
     if r == 0:
         return buf
     if r == 1:
-        return buf.T[::-1, :]
+        return buf.transpose(T.FLIP_LEFT_RIGHT).transpose(T.TRANSPOSE)
     if r == 2:
-        return buf[::-1, ::-1]
-    return buf.T[:, ::-1]
+        return buf.transpose(T.ROTATE_180)
+    return buf.transpose(T.FLIP_TOP_BOTTOM).transpose(T.TRANSPOSE)
 
 
-def encode(idx: np.ndarray, tt: TagType) -> bytes:
-    assert idx.shape == (tt.height, tt.width), f"expected {(tt.height, tt.width)}, got {idx.shape}"
+def _plane(buf: Image.Image, k: int) -> bytes:
+    # Mode "1" packs 8 pixels per byte, MSB first, rows padded to whole bytes: exactly the tag format
+    return buf.point(_PLANE_LUTS[k]).convert("1", dither=Image.Dither.NONE).tobytes()
+
+
+def encode(idx: Image.Image, tt: TagType) -> bytes:
+    assert idx.size == (tt.width, tt.height), f"expected {(tt.width, tt.height)}, got {idx.size}"
     buf = _to_buffer(idx, tt.rotatebuffer)
-    plane0 = np.packbits((buf == 1) | (buf == 3), axis=1).tobytes()
-    if tt.bpp == 1:
-        return plane0
-    plane1 = np.packbits((buf == 2) | (buf == 3), axis=1).tobytes()
-    return plane0 + plane1
+    data = _plane(buf, 0)
+    if tt.bpp == 2:
+        data += _plane(buf, 1)
+    return data
 
 
-def decode(data: bytes, tt: TagType) -> np.ndarray:
-    """Inverse of encode(): raw data -> palette indices (height, width)."""
+def decode(data: bytes, tt: TagType) -> Image.Image:
+    """Inverse of encode(): raw data -> palette index image (mode "L", panel size)."""
     r = _effective_rotation(tt.rotatebuffer)
-    bufh, bufw = (tt.width, tt.height) if r in (1, 3) else (tt.height, tt.width)
-    rowbytes = (bufw + 7) // 8
-    n = bufh * rowbytes
-
-    def plane(k):
-        a = np.frombuffer(data[k * n:(k + 1) * n], np.uint8).reshape(bufh, rowbytes)
-        return np.unpackbits(a, axis=1)[:, :bufw]
-
-    p0 = plane(0)
-    p1 = plane(1) if tt.bpp == 2 else np.zeros_like(p0)
-    buf = np.where(p0 & p1, 3, np.where(p1, 2, np.where(p0, 1, 0))).astype(np.uint8)
+    size = (tt.height, tt.width) if r in (1, 3) else (tt.width, tt.height)
+    n = (size[0] + 7) // 8 * size[1]
+    buf = Image.frombytes("1", size, data[:n]).convert("L").point(lambda v: 1 if v else 0)
+    if tt.bpp == 2:  # index = plane0 + 2 * plane1
+        p1 = Image.frombytes("1", size, data[n:2 * n]).convert("L").point(lambda v: 2 if v else 0)
+        buf = ImageChops.add(buf, p1)
     return _from_buffer(buf, tt.rotatebuffer)
 
 
@@ -106,11 +114,15 @@ def data_ver(data: bytes) -> int:
     return int.from_bytes(hashlib.md5(data).digest()[:8], "little")
 
 
-def indices_to_image(idx: np.ndarray, tt: TagType) -> Image.Image:
-    return Image.fromarray(np.array(tt.palette, dtype=np.uint8)[idx])
+def indices_to_image(idx: Image.Image, tt: TagType) -> Image.Image:
+    p = Image.frombytes("P", idx.size, idx.tobytes())
+    flat = [c for rgb in tt.palette for c in rgb]
+    p.putpalette(flat + [0] * (768 - len(flat)))
+    return p.convert("RGB")
 
 
-def encode_image(img: Image.Image, tt: TagType, dither: bool = True) -> tuple[bytes, np.ndarray]:
+def encode_image(img: Image.Image, tt: TagType, dither: bool = True) -> tuple:
+    """Returns (raw data, palette index image)."""
     idx = to_indices(img, tt, dither)
     return encode(idx, tt), idx
 
