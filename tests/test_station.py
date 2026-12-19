@@ -126,3 +126,21 @@ def test_head_requests(env):
     *_, client = env
     assert client.head("/").status_code == 200
     assert client.head("/api/status").status_code == 200
+
+
+def test_api_current(env):
+    cfg, store, ap, display, client = env
+    assert client.get("/api/current").json() == {"id": None, "text": "", "name": "", "at": None}
+    client.post("/note", data={"text": "Grüße aus Wien", "name": "Anna"}, follow_redirects=False)
+    cur = client.get("/api/current").json()
+    assert cur["text"] == "Grüße aus Wien" and cur["name"] == "Anna" and cur["id"]
+    assert "client" not in cur
+    # an admin deleting the note removes it from the feed as well
+    store.delete_note(cur["id"])
+    assert client.get("/api/current").json()["id"] is None
+    # an idle override newer than the latest note hides it
+    store.add_note("", "later", "c9")
+    assert client.get("/api/current").json()["text"] == "later"
+    display.set_override_idle()
+    assert client.get("/api/current").json()["id"] is None
+    assert client.head("/api/current").status_code == 200

@@ -129,6 +129,21 @@ def create_app(cfg: Config, store: Store, display: DisplayManager, salt: bytes):
     def api_status():
         return JSONResponse(display.status())
 
+    @app.api_route("/api/current", methods=["GET", "HEAD"])
+    def api_current():
+        """The note the board wants to show right now, as text, for other displays (LED panels...).
+
+        Same choice as the tag (latest note unless an admin override is newer), so deleted notes and
+        overrides disappear here too. Notes are public on the display anyway; no client data is exposed.
+        """
+        key = display.desired_key()
+        body = {"id": None, "text": "", "name": "", "at": None}
+        if key.startswith("note:"):
+            row = store.get_note(int(key[5:]))
+            if row is not None and not row["deleted"]:
+                body = {"id": row["id"], "text": row["text"], "name": row["name"] or "", "at": row["created_at"]}
+        return JSONResponse(body, headers={"Cache-Control": "no-cache"})
+
     @app.post("/note")
     def post_note(request: Request, text: str = Form(""), name: str = Form(""), website: str = Form("")):
         from .render import clean_text
