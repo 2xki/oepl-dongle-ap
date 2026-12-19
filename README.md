@@ -78,6 +78,18 @@ A 16 KB image takes about 3 seconds. Details are in [docs/protocol.md](docs/prot
 With `backend = "http"`, `httpap.py` replaces both: pictures go to an OpenEPaperLink AP's web API,
 and the AP handles the radio.
 
+### Reading the current note
+
+`GET /api/current` returns the note the board is showing (or about to show) as JSON, for other
+displays such as LED panels:
+
+```json
+{"id": 42, "text": "Grüße aus Wien", "name": "Anna", "at": 1797611283.5}
+```
+
+It follows the same rules as the tag: deleted notes and newer admin overrides give
+`{"id": null, "text": "", ...}`.
+
 ## Development
 
 ```sh
